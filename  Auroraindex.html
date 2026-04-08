@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AURORA | Safety Reimagined</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --guest-bg: #FFF0F3;
+            --guest-accent: #FF4D6D;
+            --guest-text: #1A1A1A;
+            --staff-bg: #121212;
+            --staff-card: #1E1E1E;
+            --staff-accent: #BB86FC;
+            --staff-danger: #CF6679;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background: #f0f0f0; height: 100vh; overflow: hidden; }
+
+        #app-container {
+            width: 100vw; height: 100vh; max-width: 450px; margin: 0 auto;
+            position: relative; background: white; overflow: hidden;
+        }
+
+        .screen {
+            display: none; width: 100%; height: 100%; flex-direction: column;
+            animation: fadeIn 0.4s ease; position: relative;
+        }
+        .screen.active { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* --- LANDING --- */
+        #landing {
+            background: linear-gradient(135deg, #1A1A1A 0%, #333333 100%);
+            justify-content: center; align-items: center; padding: 20px; text-align: center;
+        }
+        .logo { font-size: 3rem; font-weight: 700; color: white; letter-spacing: 4px; margin-bottom: 40px; }
+
+        /* --- NAVIGATION --- */
+        .bottom-nav {
+            position: absolute; bottom: 0; width: 100%; height: 75px;
+            display: flex; justify-content: space-around; align-items: center;
+            background: white; border-top: 1px solid rgba(0,0,0,0.1); z-index: 100;
+        }
+        .nav-item { text-align: center; font-size: 0.7rem; color: #888; cursor: pointer; flex: 1; padding: 10px 0; }
+        .nav-item.active { color: var(--guest-accent); font-weight: 700; }
+        .staff-nav { background: #1A1A1A; border-top: 1px solid #333; }
+        .staff-nav .nav-item.active { color: var(--staff-accent); }
+
+        /* --- UI COMPONENTS --- */
+        .scroll-area { flex: 1; overflow-y: auto; padding-bottom: 90px; }
+        .guest-theme { background: var(--guest-bg); color: var(--guest-text); }
+        .staff-theme { background: var(--staff-bg); color: #E0E0E0; }
+        
+        .header { padding: 20px; font-weight: 700; font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center; }
+        .card { background: white; margin: 10px 15px; padding: 15px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.03); }
+        .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px; }
+        .tile { background: white; padding: 18px; border-radius: 15px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .tile-accent { background: var(--guest-accent); color: white; grid-column: span 2; }
+        
+        .btn-main { width: 85%; padding: 16px; margin: 8px 0; border-radius: 12px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        .red-btn { background: var(--guest-accent); color: white; width: 100%; padding: 14px; border-radius: 10px; border: none; font-weight: 600; margin-top: 10px; }
+
+        /* --- STAFF COMPONENTS --- */
+        .alert-card { background: var(--staff-card); margin: 15px; padding: 20px; border-radius: 12px; border-left: 5px solid var(--staff-danger); position: relative; }
+        .pulse-badge { width: 10px; height: 10px; background: var(--staff-danger); border-radius: 50%; display: inline-block; margin-right: 8px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(207, 102, 121, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(207, 102, 121, 0); } 100% { transform: scale(0.95); } }
+
+        /* --- MODALS --- */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 2000; padding: 20px; }
+        .modal-content { background: white; padding: 25px; border-radius: 20px; width: 100%; max-width: 350px; text-align: center; }
+        
+        /* --- FAKE CALL UI --- */
+        #fake-call-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 3000; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: 60px 0; color: white; }
+        .caller-id { text-align: center; }
+        .call-actions { display: flex; justify-content: space-around; width: 100%; margin-bottom: 40px; }
+        .call-btn { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; cursor: pointer; }
+
+        .hidden { display: none !important; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #ddd; font-family: inherit; }
+        .check-item { display: flex; align-items: center; padding: 12px; background: #fff; margin-bottom: 8px; border-radius: 8px; border: 1px solid #eee; }
+        .accordion-item { border-bottom: 1px solid #eee; }
+        .acc-header { padding: 15px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; }
+        .acc-body { padding: 0 15px 15px 15px; display: none; font-size: 0.9rem; color: #555; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+
+    <div id="landing" class="screen active">
+        <div class="logo">AURORA</div>
+        <button class="btn-main" style="background: var(--guest-bg); color: var(--guest-text);" onclick="switchUser('guest')">GUEST ACCESS</button>
+        <button class="btn-main" style="background: #333; color: white;" onclick="openModal('staff-login-modal')">HOTEL STAFF</button>
+    </div>
+
+    <div id="guest-ui" class="screen guest-theme">
+        <div class="header">
+            <span>AURORA</span>
+            <div style="font-size: 0.7rem; background: white; padding: 5px 12px; border-radius: 15px; color: var(--guest-accent); font-weight: 800;">PROTECTED</div>
+        </div>
+
+        <div class="scroll-area">
+            <div id="guest-home" class="guest-sub-page">
+                <div class="tile-grid">
+                    <div class="tile tile-accent" onclick="showSubPage('discreet-help')">🆘 Discreet Help <br><small style="font-weight:400; font-size:0.7rem;">Signal staff silently</small></div>
+                    <div class="tile" onclick="showSubPage('safety-toolkit')">🧰 Safety Toolkit</div>
+                    <div class="tile" onclick="showSubPage('how-it-works')">📖 Aurora Logic</div>
+                </div>
+
+                <div class="card">
+                    <h4 style="margin:0 0 10px 0; font-size: 0.8rem; text-transform: uppercase; color: var(--guest-accent);">Daily Safety Tip</h4>
+                    <p id="safety-tip-text" style="margin:0; font-size: 0.95rem;">Always check that the door closer fully latches when you enter or leave.</p>
+                    <button class="red-btn" style="padding: 6px; font-size: 0.7rem; width: auto;" onclick="refreshTip()">Next Tip</button>
+                </div>
+
+                <div class="card" style="background: #FFF5F7; border: 1px dashed var(--guest-accent);">
+                    <p id="affirmation-text" style="margin:0; font-style: italic; text-align: center; color: #D63384;">"I am strong, I am safe, and I am in control of my journey."</p>
+                </div>
+
+                <div class="card" style="background: linear-gradient(to right, #ffffff, #fff0f3);">
+                    <h4 style="margin:0;">Aurora+</h4>
+                    <p style="font-size: 0.8rem; color: #666;">Unlock 24/7 Remote Escort & GPS monitoring.</p>
+                    <button class="red-btn" onclick="openModal('premium-modal')">View Plans</button>
+                </div>
+
+                <div style="padding: 15px; display: flex; gap: 10px;">
+                    <button style="flex:1; padding:12px; border-radius:10px; border:1px solid #ddd; background:#fff;" onclick="navToGuest('hotline')">📞 Hotlines</button>
+                    <button style="flex:1; padding:12px; border-radius:10px; border:2px solid var(--guest-accent); background:#fff; color:var(--guest-accent); font-weight:bold;" onclick="navToGuest('sos')">🚨 SOS</button>
+                </div>
+            </div>
+
+            <div id="discreet-help" class="guest-sub-page hidden" style="padding: 15px;">
+                <button onclick="showSubPage('guest-home')" style="border:none; background:none; color:var(--guest-accent); font-weight:700; margin-bottom:15px;">← BACK</button>
+                <h3>Discreet Amenity Request</h3>
+                <p style="font-size: 0.85rem; color: #555;">Request standard items. Staff are trained to monitor specific combinations for your safety.</p>
+                <input type="text" id="room-number" placeholder="Enter Room Number (e.g., 402)">
+                <div id="amenity-list">
+                    <div class="check-item" onclick="toggleAmenity(this, 'Tea')">🍵 Green Tea</div>
+                    <div class="check-item" onclick="toggleAmenity(this, 'Towels')">☁️ Fresh Towels</div>
+                    <div class="check-item" onclick="toggleAmenity(this, 'Ice')">🧊 Extra Ice</div>
+                    <div class="check-item" onclick="toggleAmenity(this, 'Blanket')">🧶 Extra Blanket</div>
+                    <div class="check-item" onclick="toggleAmenity(this, 'Key')">🔑 Key Card Issue</div>
+                </div>
+                <button class="red-btn" onclick="submitAmenityOrder()">Submit Request</button>
+            </div>
+
+            <div id="safety-toolkit" class="guest-sub-page hidden" style="padding: 15px;">
+                <button onclick="showSubPage('guest-home')" style="border:none; background:none; color:var(--guest-accent); font-weight:700; margin-bottom:15px;">← BACK</button>
+                <h3>Safety Toolkit</h3>
+                
+                <div class="card" style="margin:0 0 15px 0;">
+                    <strong>📞 Fake Call Utility</strong>
+                    <input type="text" id="fake-caller-name" placeholder="Caller Name (e.g. 'Mom')">
+                    <select id="fake-call-delay" style="width:100%; padding:10px; margin-bottom:10px;">
+                        <option value="5">Starts in 5 seconds</option>
+                        <option value="10">Starts in 10 seconds</option>
+                        <option value="30">Starts in 30 seconds</option>
+                    </select>
+                    <button class="red-btn" style="background:#333;" onclick="startFakeCallTimer()">Schedule Fake Call</button>
+                </div>
+
+                <div class="card" style="margin:0 0 15px 0;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong>📍 GPS Share Simulation</strong>
+                        <label class="switch"><input type="checkbox" onchange="toggleGPS(this)"><span></span></label>
+                    </div>
+                    <div id="gps-display" style="font-family:monospace; font-size:0.8rem; margin-top:10px; color:#666;">Status: Inactive</div>
+                </div>
+
+                <div class="card" style="margin:0;">
+                    <strong>✅ Room Safety Checklist</strong>
+                    <div style="font-size: 0.85rem; margin-top:10px; text-align:left;">
+                        <label style="display:block; margin:5px 0;"><input type="checkbox"> Deadbolt engaged</label>
+                        <label style="display:block; margin:5px 0;"><input type="checkbox"> Peephole covered</label>
+                        <label style="display:block; margin:5px 0;"><input type="checkbox"> Adjoining door locked</label>
+                        <label style="display:block; margin:5px 0;"><input type="checkbox"> Windows/Patio secured</label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="guest-sos" class="guest-sub-page hidden" style="padding: 20px; text-align: center;">
+                <div id="sos-trigger" style="width:180px; height:180px; background:var(--guest-accent); border-radius:50%; margin:40px auto; display:flex; align-items:center; justify-content:center; color:white; font-size:2.5rem; font-weight:900; box-shadow: 0 0 30px rgba(255,77,109,0.5); cursor:pointer;" onclick="triggerSOS()">SOS</div>
+                <p>Hold for 2 seconds to alert hotel security</p>
+                <button class="btn-main" style="background:white; color:red; border:2px solid red;" onclick="alert('Calling 911...')">📞 EMERGENCY SERVICES (911)</button>
+            </div>
+
+            <div id="guest-hotline" class="guest-sub-page hidden" style="padding: 15px;">
+                <h3>Global Hotlines</h3>
+                <div class="card"><strong>RAINN</strong><br><small>National Sexual Assault Hotline</small><br>1-800-656-HOPE</div>
+                <div class="card"><strong>National DV Hotline</strong><br><small>Domestic Violence Support</small><br>1-800-799-SAFE</div>
+                <div class="card" onclick="alert('Copied: I am at [Hotel Name], Room 402. Please check on me.')">📋 Copy "I'm Safe" Message Template</div>
+            </div>
+
+            <div id="guest-safety" class="guest-sub-page hidden" style="padding: 15px;">
+                <h3>Safety Procedures</h3>
+                <div class="card" style="padding:0;">
+                    <div class="accordion-item">
+                        <div class="acc-header" onclick="toggleAcc(this)">Arrival Safety <span>+</span></div>
+                        <div class="acc-body">Never say your room number out loud at the front desk. Ask the agent to write it down.</div>
+                    </div>
+                    <div class="accordion-item">
+                        <div class="acc-header" onclick="toggleAcc(this)">In-Room <span>+</span></div>
+                        <div class="acc-body">Always use the privacy latch. Check the closet and behind curtains upon entry.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="how-it-works" class="guest-sub-page hidden" style="padding: 15px;">
+                <button onclick="showSubPage('guest-home')" style="border:none; background:none; color:var(--guest-accent); font-weight:700; margin-bottom:15px;">← BACK</button>
+                <h3>Covert Signals List</h3>
+                <div class="card" style="background: white; border-left: 5px solid var(--guest-accent);">
+                    <p>Requesting these specific combinations triggers a <strong>Silent Internal Alert</strong> for staff:</p>
+                    <ul style="font-size: 0.9rem; line-height: 1.6;">
+                        <li><strong>Tea + Towels + Ice (Signal Combo)</strong></li>
+                        <li>Wellness Check</li>
+                        <li>Service Follow-Up</li>
+                        <li>Linen Refresh</li>
+                        <li>Late Checkout Question</li>
+                        <li>Extra Blanket Request</li>
+                        <li>“I forgot my key”</li>
+                        <li>“Can you confirm my reservation details?”</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="navToGuest('home')">🏠<br>Home</div>
+            <div class="nav-item" onclick="navToGuest('sos')">🚨<br>SOS</div>
+            <div class="nav-item" onclick="navToGuest('hotline')">📞<br>Hotline</div>
+            <div class="nav-item" onclick="navToGuest('safety')">🛡️<br>Safety</div>
+        </div>
+    </div>
+
+    <div id="staff-ui" class="screen staff-theme">
+        <div class="header" style="background: #1A1A1A;">
+            <span>STAFF DASHBOARD</span>
+            <span style="color: var(--staff-accent);">ID: 2124</span>
+        </div>
+        <div class="scroll-area">
+            <div id="staff-alerts" class="staff-sub-page">
+                <div id="alert-list">
+                    <div class="alert-card" style="border-left-color: #FFA000;">
+                        <div><span class="pulse-badge" style="background: #FFA000;"></span> <strong>MODERATE RISK</strong></div>
+                        <p style="font-size: 0.85rem; margin: 10px 0;">Room 205 - Wellness Check (Delayed Checkout)</p>
+                        <button style="background: #333; color: white; border: none; padding: 5px 12px; border-radius: 5px;" onclick="this.parentElement.remove()">Acknowledge</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="staff-response" class="staff-sub-page hidden" style="padding: 15px;">
+                <h3>Operational Workflow</h3>
+                <div class="card" style="background:#1e1e1e; color:#ccc;">
+                    <p>1. <strong>Identification</strong>: Verify room signal.</p>
+                    <p>2. <strong>Tactical Arrival</strong>: Two staff members minimum.</p>
+                    <p>3. <strong>Neutral Script</strong>: "Apologies, we have a plumbing check."</p>
+                    <p>4. <strong>Assessment</strong>: Visual scan for guest distress.</p>
+                    <p>5. <strong>Extraction</strong>: Offer immediate room relocation.</p>
+                </div>
+            </div>
+
+            <div id="staff-training" class="staff-sub-page hidden" style="padding: 15px;">
+                <h3>Training Modules</h3>
+                <div class="card" style="background:#1e1e1e; color:#ccc;">Phase 1: Covert Code Recognition</div>
+                <div class="card" style="background:#1e1e1e; color:#ccc;">Phase 2: De-escalation Scripts</div>
+                <div class="card" style="background:#1e1e1e; color:#ccc;">Phase 3: Legal & Reporting</div>
+            </div>
+
+            <div id="staff-logs" class="staff-sub-page hidden" style="padding: 15px;">
+                <h3>Incident Logs</h3>
+                <table style="width:100%; font-size: 0.8rem; color:#888;">
+                    <tr style="text-align:left;"><th>Time</th><th>Room</th><th>Type</th></tr>
+                    <tr><td>08:42</td><td>312</td><td>Silent Signal</td></tr>
+                    <tr><td>09:15</td><td>402</td><td>SOS Trigger</td></tr>
+                </table>
+            </div>
+        </div>
+        <div class="bottom-nav staff-nav">
+            <div class="nav-item active" onclick="navToStaff('alerts')">🔔<br>Alerts</div>
+            <div class="nav-item" onclick="navToStaff('response')">📜<br>Response</div>
+            <div class="nav-item" onclick="navToStaff('training')">🎓<br>Training</div>
+            <div class="nav-item" onclick="navToStaff('logs')">📁<br>Logs</div>
+        </div>
+    </div>
+
+    <div id="staff-login-modal" class="modal">
+        <div class="modal-content" style="background: #1A1A1A; color: white;">
+            <h3>Staff Authentication</h3>
+            <input type="password" id="pin-input" placeholder="Enter PIN" style="text-align: center;">
+            <button class="red-btn" style="background: var(--staff-accent);" onclick="checkStaffPin()">Login</button>
+            <button class="btn-main" style="background:transparent; color:#888;" onclick="closeModal('staff-login-modal')">Cancel</button>
+        </div>
+    </div>
+
+    <div id="premium-modal" class="modal">
+        <div class="modal-content" style="text-align: left;">
+            <h3 style="text-align:center;">Aurora Plans</h3>
+            <div style="font-size: 0.85rem; margin-bottom: 20px;">
+                <p><strong>Free:</strong> Covert signals, basic safety toolkit.</p>
+                <p><strong>Pro ($4.99):</strong> 24/7 Virtual Escort, GPS sharing, Fake Call Pro.</p>
+                <p><strong>Enterprise:</strong> Corporate safety monitoring.</p>
+            </div>
+            <button class="red-btn" onclick="closeModal('premium-modal')">Close</button>
+        </div>
+    </div>
+
+    <div id="fake-call-screen">
+        <div class="caller-id">
+            <h1 id="display-caller-name">Incoming Call</h1>
+            <p>Mobile</p>
+        </div>
+        <div class="call-actions">
+            <div class="call-btn" style="background: #ff3b30;" onclick="endFakeCall()">✖</div>
+            <div class="call-btn" style="background: #4cd964;" onclick="endFakeCall()">✔</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const tips = [
+        "Use a door wedge for an extra layer of physical security.",
+        "Check that your room phone works immediately upon entry.",
+        "Never leave your drink unattended at the hotel bar.",
+        "Keep your room key away from your phone to avoid demagnetization."
+    ];
+
+    const affirmations = [
+        "I am strong, I am safe, and I am in control.",
+        "My intuition is my superpower. I trust it.",
+        "I deserve to feel safe in every space I enter.",
+        "I am capable of handling any situation with grace."
+    ];
+
+    let selectedAmenities = [];
+    let gpsInterval = null;
+
+    // NAVIGATION
+    function switchUser(role) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        if (role === 'guest') {
+            document.getElementById('guest-ui').classList.add('active');
+            navToGuest('home');
+        } else {
+            document.getElementById('staff-ui').classList.add('active');
+            navToStaff('alerts');
+        }
+    }
+
+    function navToGuest(tab) {
+        // Reset nav visuals
+        const navItems = document.querySelectorAll('#guest-ui .nav-item');
+        navItems.forEach(i => i.classList.remove('active'));
+        
+        // Handle Sub-Pages
+        document.querySelectorAll('.guest-sub-page').forEach(p => p.classList.add('hidden'));
+        
+        if (tab === 'home') {
+            document.getElementById('guest-home').classList.remove('hidden');
+            navItems[0].classList.add('active');
+        } else if (tab === 'sos') {
+            document.getElementById('guest-sos').classList.remove('hidden');
+            navItems[1].classList.add('active');
+        } else if (tab === 'hotline') {
+            document.getElementById('guest-hotline').classList.remove('hidden');
+            navItems[2].classList.add('active');
+        } else if (tab === 'safety') {
+            document.getElementById('guest-safety').classList.remove('hidden');
+            navItems[3].classList.add('active');
+        }
+    }
+
+    function showSubPage(id) {
+        document.querySelectorAll('.guest-sub-page').forEach(p => p.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function navToStaff(tab) {
+        const navItems = document.querySelectorAll('.staff-nav .nav-item');
+        navItems.forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.staff-sub-page').forEach(p => p.classList.add('hidden'));
+        
+        document.getElementById('staff-' + tab).classList.remove('hidden');
+        if(tab === 'alerts') navItems[0].classList.add('active');
+        if(tab === 'response') navItems[1].classList.add('active');
+        if(tab === 'training') navItems[2].classList.add('active');
+        if(tab === 'logs') navItems[3].classList.add('active');
+    }
+
+    // GUEST LOGIC
+    function refreshTip() {
+        document.getElementById('safety-tip-text').innerText = tips[Math.floor(Math.random() * tips.length)];
+    }
+
+    function toggleAmenity(el, item) {
+        if (selectedAmenities.includes(item)) {
+            selectedAmenities = selectedAmenities.filter(i => i !== item);
+            el.style.borderColor = "#eee";
+        } else {
+            selectedAmenities.push(item);
+            el.style.borderColor = "var(--guest-accent)";
+        }
+    }
+
+    function submitAmenityOrder() {
+        const room = document.getElementById('room-number').value;
+        if (!room) return alert("Please enter room number.");
+        
+        // CHECK SIGNAL: Tea + Towels + Ice
+        if (selectedAmenities.includes('Tea') && selectedAmenities.includes('Towels') && selectedAmenities.includes('Ice')) {
+            createStaffAlert(room, "HIGH RISK: COVERT SIGNAL");
+        }
+        
+        alert("Order received. Estimated delivery: 15 mins.");
+        showSubPage('guest-home');
+    }
+
+    function triggerSOS() {
+        createStaffAlert("402", "EMERGENCY: SOS ACTIVATED");
+        alert("Silent alert sent to Security. Help is on the way.");
+    }
+
+    // SAFETY TOOLKIT LOGIC
+    function startFakeCallTimer() {
+        const name = document.getElementById('fake-caller-name').value || "Mom";
+        const delay = document.getElementById('fake-call-delay').value;
+        alert(`Fake call from ${name} scheduled in ${delay} seconds.`);
+        
+        setTimeout(() => {
+            document.getElementById('display-caller-name').innerText = name;
+            document.getElementById('fake-call-screen').style.display = 'flex';
+        }, delay * 1000);
+    }
+
+    function endFakeCall() {
+        document.getElementById('fake-call-screen').style.display = 'none';
+    }
+
+    function toggleGPS(cb) {
+        const display = document.getElementById('gps-display');
+        if (cb.checked) {
+            gpsInterval = setInterval(() => {
+                const lat = (Math.random() * 0.01 + 34.0522).toFixed(5);
+                const lng = (Math.random() * 0.01 - 118.2437).toFixed(5);
+                display.innerHTML = `Latt: ${lat}<br>Long: ${lng}<br>Status: SHARING ACTIVE`;
+                display.style.color = "green";
+            }, 1500);
+        } else {
+            clearInterval(gpsInterval);
+            display.innerText = "Status: Inactive";
+            display.style.color = "#666";
+        }
+    }
+
+    // STAFF LOGIC
+    function checkStaffPin() {
+        if (document.getElementById('pin-input').value === '2124') {
+            closeModal('staff-login-modal');
+            switchUser('staff');
+        } else {
+            alert("Access Denied.");
+        }
+    }
+
+    function createStaffAlert(room, type) {
+        const list = document.getElementById('alert-list');
+        const alertHtml = `
+            <div class="alert-card" style="border-left-color: var(--staff-danger);">
+                <div><span class="pulse-badge"></span> <strong>${type}</strong></div>
+                <p style="font-size: 0.85rem; margin: 10px 0;">Room ${room} - Silent Request Recorded</p>
+                <div style="display:flex; gap:10px;">
+                    <button style="background: var(--staff-danger); color: white; border: none; padding: 5px 12px; border-radius: 5px;" onclick="this.parentElement.parentElement.remove()">Dispatch Security</button>
+                    <button style="background: #333; color: white; border: none; padding: 5px 12px; border-radius: 5px;" onclick="this.parentElement.parentElement.remove()">Dismiss</button>
+                </div>
+            </div>
+        `;
+        list.insertAdjacentHTML('afterbegin', alertHtml);
+    }
+
+    // HELPERS
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function toggleAcc(el) {
+        const body = el.nextElementSibling;
+        body.style.display = body.style.display === 'block' ? 'none' : 'block';
+        el.querySelector('span').innerText = body.style.display === 'block' ? '-' : '+';
+    }
+
+    // Init first tip
+    refreshTip();
+</script>
+
+</body>
+</html>
